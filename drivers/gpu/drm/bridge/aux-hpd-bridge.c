@@ -13,12 +13,66 @@
 #include <drm/drm_bridge.h>
 #include <drm/bridge/aux-bridge.h>
 
+#include <linux/mutex.h>
+#include <linux/workqueue.h>
+
 static DEFINE_IDA(drm_aux_hpd_bridge_ida);
 
 struct drm_aux_hpd_bridge_data {
 	struct drm_bridge bridge;
 	struct device *dev;
+	struct mutex startup_lock;
+	struct work_struct startup_work;
+	bool started;
+	bool pending_connect;
 };
+
+/* X13s experiment: only replay a connection from before first enable.
+ * Serialize replay with live notifications so a disconnect supersedes it.
+ */
+static void aux_startup_work(struct work_struct *work)
+{
+	struct drm_aux_hpd_bridge_data *data =
+		container_of(work, struct drm_aux_hpd_bridge_data, startup_work);
+
+	mutex_lock(&data->startup_lock);
+	if (data->pending_connect) {
+		data->pending_connect = false;
+		dev_info(data->dev, "X13S-HPD: replaying early connection\n");
+		drm_bridge_hpd_notify_extra(&data->bridge, connector_status_connected,
+					    DRM_CONNECTOR_NO_EXTRA_STATUS);
+	}
+	mutex_unlock(&data->startup_lock);
+}
+
+static void aux_startup_enable(struct drm_bridge *bridge)
+{
+	struct drm_aux_hpd_bridge_data *data =
+		container_of(bridge, struct drm_aux_hpd_bridge_data, bridge);
+
+	mutex_lock(&data->startup_lock);
+	if (!data->started) {
+		data->started = true;
+		if (data->pending_connect)
+			schedule_work(&data->startup_work);
+	}
+	mutex_unlock(&data->startup_lock);
+}
+
+static void aux_startup_cancel(void *arg)
+{
+	struct drm_aux_hpd_bridge_data *data = arg;
+
+	cancel_work_sync(&data->startup_work);
+}
+
+static void aux_startup_disable(struct drm_bridge *bridge)
+{
+	struct drm_aux_hpd_bridge_data *data =
+		container_of(bridge, struct drm_aux_hpd_bridge_data, bridge);
+
+	aux_startup_cancel(data);
+}
 
 static void drm_aux_hpd_bridge_release(struct device *dev)
 {
@@ -157,7 +211,15 @@ void drm_aux_hpd_bridge_notify_extra(struct device *dev,
 	if (!data)
 		return;
 
-	drm_bridge_hpd_notify_extra(&data->bridge, status, extra_status);
+	mutex_lock(&data->startup_lock);
+	if (!data->started) {
+		data->pending_connect = status == connector_status_connected;
+		dev_info(data->dev, "X13S-HPD: early status=%d\n", status);
+	} else {
+		data->pending_connect = false;
+		drm_bridge_hpd_notify_extra(&data->bridge, status, extra_status);
+	}
+	mutex_unlock(&data->startup_lock);
 }
 EXPORT_SYMBOL_GPL(drm_aux_hpd_bridge_notify_extra);
 
@@ -169,6 +231,8 @@ static int drm_aux_hpd_bridge_attach(struct drm_bridge *bridge,
 }
 
 static const struct drm_bridge_funcs drm_aux_hpd_bridge_funcs = {
+	.hpd_enable = aux_startup_enable,
+	.hpd_disable = aux_startup_disable,
 	.atomic_create_state = drm_atomic_helper_bridge_create_state,
 	.atomic_destroy_state = drm_atomic_helper_bridge_destroy_state,
 	.atomic_duplicate_state = drm_atomic_helper_bridge_duplicate_state,
@@ -179,6 +243,7 @@ static int drm_aux_hpd_bridge_probe(struct auxiliary_device *auxdev,
 				    const struct auxiliary_device_id *id)
 {
 	struct drm_aux_hpd_bridge_data *data;
+	int ret;
 
 	data = devm_drm_bridge_alloc(&auxdev->dev,
 				     struct drm_aux_hpd_bridge_data, bridge,
@@ -194,6 +259,12 @@ static int drm_aux_hpd_bridge_probe(struct auxiliary_device *auxdev,
 	/* passthrough data, allow everything */
 	data->bridge.interlace_allowed = true;
 	data->bridge.ycbcr_420_allowed = true;
+
+	mutex_init(&data->startup_lock);
+	INIT_WORK(&data->startup_work, aux_startup_work);
+	ret = devm_add_action_or_reset(data->dev, aux_startup_cancel, data);
+	if (ret)
+		return ret;
 
 	auxiliary_set_drvdata(auxdev, data);
 
