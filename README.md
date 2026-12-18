@@ -312,3 +312,7 @@ Repeat without rebooting if the controller survives. Record the wake action, ela
 Jens Glathe maintains the kernel base. Xilin Wu authored the five Iris control and buffer patches and the earlier four-pipe Gen2 work. Kurtis Hanna adapted the SC8280XP platform selection, added the X13s EL2 Gen2 target, and tested the two board-specific wakeup changes. Michael Burch’s [Dell XPS USB-MP change](https://github.com/michaelburch/linux-slim7x-x1e/commit/d850e7eb8084e0933d2fbd664217e0293e89d894) inspired the USB wakeup experiment.
 
 Joonhoe Kim authored the UCSI fix. Yongxing Mou proposed HPD replay. Kurtis Hanna tested the first-enable adaptation on the X13s and authored the two experimental DPU commits with AI assistance. The GNOME primary-monitor fix is by liuyingjie.
+
+## Related GNOME display fix
+
+The [Mutter plane inheritance patch](https://github.com/herbsmn/mutter-x13s-fixes) addresses a login freeze when both displays are already active. It is packaged separately from the kernel.
