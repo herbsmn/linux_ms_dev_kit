@@ -579,6 +579,7 @@ static void dpu_encoder_phys_vid_prepare_for_kickoff(
 static void dpu_encoder_phys_vid_disable(struct dpu_encoder_phys *phys_enc)
 {
 	unsigned long lock_flags;
+	bool skip_first_wait = false;
 	int ret;
 	struct dpu_hw_intf_status intf_status = {0};
 
@@ -602,10 +603,24 @@ static void dpu_encoder_phys_vid_disable(struct dpu_encoder_phys *phys_enc)
 	}
 
 	spin_lock_irqsave(phys_enc->enc_spinlock, lock_flags);
+	/* A rejected DP kickoff can leave the timing engine unstarted. */
+	if (phys_enc->enable_state == DPU_ENC_ENABLING &&
+	    dpu_encoder_phys_vid_is_master(phys_enc) &&
+	    !atomic_read(&phys_enc->pending_kickoff_cnt) &&
+	    phys_enc->hw_intf->ops.get_status &&
+	    dpu_encoder_dp_no_sink(phys_enc->parent)) {
+		phys_enc->hw_intf->ops.get_status(phys_enc->hw_intf, &intf_status);
+		skip_first_wait = !intf_status.is_en;
+	}
+
 	phys_enc->hw_intf->ops.enable_timing(phys_enc->hw_intf, 0);
-	if (dpu_encoder_phys_vid_is_master(phys_enc))
+	if (!skip_first_wait && dpu_encoder_phys_vid_is_master(phys_enc))
 		dpu_encoder_phys_inc_pending(phys_enc);
 	spin_unlock_irqrestore(phys_enc->enc_spinlock, lock_flags);
+
+	if (skip_first_wait)
+		pr_info_ratelimited("X13S-DPU2: enc%u timing off, skipped first VSYNC wait\n",
+				    DRMID(phys_enc->parent));
 
 	/*
 	 * Wait for a vsync so we know the ENABLE=0 latched before
@@ -615,7 +630,7 @@ static void dpu_encoder_phys_vid_disable(struct dpu_encoder_phys *phys_enc)
 	 * the settings changes for the new modeset (like new
 	 * scanout buffer) don't latch properly..
 	 */
-	if (dpu_encoder_phys_vid_is_master(phys_enc)) {
+	if (!skip_first_wait && dpu_encoder_phys_vid_is_master(phys_enc)) {
 		ret = dpu_encoder_phys_vid_wait_for_tx_complete(phys_enc);
 		if (ret) {
 			atomic_set(&phys_enc->pending_kickoff_cnt, 0);
