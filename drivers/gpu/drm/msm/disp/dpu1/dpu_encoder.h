@@ -96,6 +96,7 @@ void dpu_encoder_cleanup_wb_job(struct drm_encoder *drm_enc,
 		struct drm_writeback_job *job);
 
 bool dpu_encoder_is_valid_for_commit(struct drm_encoder *drm_enc);
+bool dpu_encoder_dp_no_sink(struct drm_encoder *enc);
 
 void dpu_encoder_start_frame_done_timer(struct drm_encoder *drm_enc);
 #endif /* __DPU_ENCODER_H__ */

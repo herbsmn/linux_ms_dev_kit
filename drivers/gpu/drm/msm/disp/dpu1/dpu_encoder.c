@@ -2122,6 +2122,24 @@ void dpu_encoder_prepare_for_kickoff(struct drm_encoder *drm_enc)
 		dpu_encoder_prep_dsc(dpu_enc, dpu_enc->dsc);
 }
 
+bool dpu_encoder_dp_no_sink(struct drm_encoder *enc)
+{
+#ifdef CONFIG_DRM_MSM_DP
+	struct dpu_encoder_virt *virt = to_dpu_encoder_virt(enc);
+	struct msm_drm_private *priv = enc->dev->dev_private;
+	struct msm_dp *dp;
+
+	if (virt->disp_info.intf_type != INTF_DP || virt->num_phys_encs != 1)
+		return false;
+
+	dp = priv->kms->dp[virt->disp_info.h_tile_instance[0]];
+	return dp && !dp->is_edp && READ_ONCE(dp->no_sink_at_enable) &&
+	       !READ_ONCE(dp->power_on);
+#else
+	return false;
+#endif
+}
+
 /**
  * dpu_encoder_is_valid_for_commit - check if encode has valid parameters for commit.
  * @drm_enc:    Pointer to drm encoder structure
