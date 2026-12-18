@@ -19,6 +19,8 @@ struct msm_dp {
 	struct drm_bridge *bridge;
 	bool audio_enabled;
 	bool power_on;
+	/* External DP prepare returned -ENOTCONN in this enable cycle. */
+	bool no_sink_at_enable;
 	unsigned int connector_type;
 	bool is_edp;
 

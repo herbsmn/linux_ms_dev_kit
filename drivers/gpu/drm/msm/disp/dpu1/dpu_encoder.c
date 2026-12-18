@@ -34,6 +34,9 @@
 #include "dpu_crtc.h"
 #include "dpu_trace.h"
 #include "dpu_core_irq.h"
+#ifdef CONFIG_DRM_MSM_DP
+#include "dp/dp_display.h"
+#endif
 #include "disp/msm_disp_snapshot.h"
 
 #define DPU_DEBUG_ENC(e, fmt, ...) DRM_DEBUG_ATOMIC("enc%d " fmt,\
@@ -2130,6 +2133,25 @@ bool dpu_encoder_is_valid_for_commit(struct drm_encoder *drm_enc)
 	struct dpu_encoder_phys *phys;
 
 	dpu_enc = to_dpu_encoder_virt(drm_enc);
+
+#ifdef CONFIG_DRM_MSM_DP
+	/* Only skip a single external output with no outstanding frame. */
+	if (dpu_enc->disp_info.intf_type == INTF_DP && drm_enc->crtc &&
+	    drm_enc->crtc->state &&
+	    drm_enc->crtc->state->encoder_mask == drm_encoder_mask(drm_enc) &&
+	    !atomic_read(&to_dpu_crtc(drm_enc->crtc)->frame_pending)) {
+		struct msm_drm_private *priv = drm_enc->dev->dev_private;
+		unsigned int idx = dpu_enc->disp_info.h_tile_instance[0];
+		struct msm_dp *dp = priv->kms->dp[idx];
+
+		if (dp && !dp->is_edp && READ_ONCE(dp->no_sink_at_enable) &&
+		    !READ_ONCE(dp->power_on)) {
+			pr_info_ratelimited("X13S-DPU: skipped enc%u crtc%u after -ENOTCONN\n",
+					    drm_enc->base.id, drm_enc->crtc->base.id);
+			return false;
+		}
+	}
+#endif
 
 	if (drm_enc->encoder_type == DRM_MODE_ENCODER_VIRTUAL) {
 		for (i = 0; i < dpu_enc->num_phys_encs; i++) {
