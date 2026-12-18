@@ -1,8 +1,10 @@
 # ThinkPad X13s · Iris Gen2, suspend and USB-C DisplayPort on Linux 7.3.8
 
-Experimental patches for the Lenovo ThinkPad X13s (Qualcomm SC8280XP), tested on Ubuntu arm64 with EL2 enabled. All five code branches start at [Jens Glathe’s Linux 7.3.8 base](https://github.com/jglathe/linux_ms_dev_kit/commit/171a81ffe567b7a6374810d783ef351ba12b216a).
+Experimental patches for the Lenovo ThinkPad X13s (Qualcomm SC8280XP), tested on Ubuntu arm64 with EL2 enabled. All seven code branches start at [Jens Glathe’s Linux 7.3.8 base](https://github.com/jglathe/linux_ms_dev_kit/commit/171a81ffe567b7a6374810d783ef351ba12b216a).
 
-**For a monitor that stays dark until you reconnect USB-C, start with [x13s-dp-fixes](https://github.com/herbsmn/linux_ms_dev_kit/tree/x13s-dp-fixes).** It contains just the two display changes. For all eleven patches, use `x13s-combined-dp` and the matching [Iris Gen2 firmware and DTB](#compatibility-and-prerequisites).
+**For a monitor that stays dark until you reconnect USB-C, start with [x13s-dp-fixes](https://github.com/herbsmn/linux_ms_dev_kit/tree/x13s-dp-fixes).** It contains the two boot detection fixes.
+
+**For DPU timeouts after unplugging a monitor during suspend**, see the [disconnect test](#displayport-disconnect-during-suspend). The two experimental patches are available separately in `x13s-dpu-fixes` or with the other eleven changes in `x13s-combined-dpu`. The combined build requires the matching [Iris Gen2 firmware and DTB](#compatibility-and-prerequisites).
 
 ## Choose a branch
 
@@ -13,8 +15,10 @@ Experimental patches for the Lenovo ThinkPad X13s (Qualcomm SC8280XP), tested on
 | [x13s-combined](https://github.com/herbsmn/linux_ms_dev_kit/tree/x13s-combined) | Iris Gen2 and suspend | [9 commits](https://github.com/herbsmn/linux_ms_dev_kit/compare/171a81ffe567b7a6374810d783ef351ba12b216a...183e5b1a36f7bd3e55fba83c33e7b74822b7be04) · [patch](https://github.com/herbsmn/linux_ms_dev_kit/compare/171a81ffe567b7a6374810d783ef351ba12b216a...183e5b1a36f7bd3e55fba83c33e7b74822b7be04.patch) |
 | [x13s-dp-fixes](https://github.com/herbsmn/linux_ms_dev_kit/tree/x13s-dp-fixes) | USB-C mux selection and early DisplayPort hotplug detection | [2 commits](https://github.com/herbsmn/linux_ms_dev_kit/compare/171a81ffe567b7a6374810d783ef351ba12b216a...60eb7f937d48df7ce8b056d1c23c7f456813a89d) · [patch](https://github.com/herbsmn/linux_ms_dev_kit/compare/171a81ffe567b7a6374810d783ef351ba12b216a...60eb7f937d48df7ce8b056d1c23c7f456813a89d.patch) |
 | [x13s-combined-dp](https://github.com/herbsmn/linux_ms_dev_kit/tree/x13s-combined-dp) | Iris Gen2, suspend and DisplayPort | [11 commits](https://github.com/herbsmn/linux_ms_dev_kit/compare/171a81ffe567b7a6374810d783ef351ba12b216a...8ecd30d99a0d67991947d392f88d397786768876) · [patch](https://github.com/herbsmn/linux_ms_dev_kit/compare/171a81ffe567b7a6374810d783ef351ba12b216a...8ecd30d99a0d67991947d392f88d397786768876.patch) |
+| [x13s-dpu-fixes](https://github.com/herbsmn/linux_ms_dev_kit/tree/x13s-dpu-fixes) | Experimental DPU changes for unplug during suspend | [2 commits](https://github.com/herbsmn/linux_ms_dev_kit/compare/171a81ffe567b7a6374810d783ef351ba12b216a...0d6f578dd347befe3811cebcfac630977c7172bc) · [patch](https://github.com/herbsmn/linux_ms_dev_kit/compare/171a81ffe567b7a6374810d783ef351ba12b216a...0d6f578dd347befe3811cebcfac630977c7172bc.patch) |
+| [x13s-combined-dpu](https://github.com/herbsmn/linux_ms_dev_kit/tree/x13s-combined-dpu) | Iris Gen2, suspend, DisplayPort boot detection and DPU changes | [13 commits](https://github.com/herbsmn/linux_ms_dev_kit/compare/171a81ffe567b7a6374810d783ef351ba12b216a...720714a0254d1f24691a81bc407c571e94917671) · [patch](https://github.com/herbsmn/linux_ms_dev_kit/compare/171a81ffe567b7a6374810d783ef351ba12b216a...720714a0254d1f24691a81bc407c571e94917671.patch) |
 
-Choose one row when starting from the base. The combined branches already include the corresponding standalone changes, sometimes with different commit IDs. If you already use the nine-patch branch, [review just the two additional commits](https://github.com/herbsmn/linux_ms_dev_kit/compare/183e5b1a36f7bd3e55fba83c33e7b74822b7be04...8ecd30d99a0d67991947d392f88d397786768876). The [x13s-docs branch](https://github.com/herbsmn/linux_ms_dev_kit/tree/x13s-docs) holds this guide.
+Choose one row when starting from the base. The combined branches already include the corresponding standalone changes, sometimes with different commit IDs. If you already use the nine-patch branch, [review just the two additional commits](https://github.com/herbsmn/linux_ms_dev_kit/compare/183e5b1a36f7bd3e55fba83c33e7b74822b7be04...8ecd30d99a0d67991947d392f88d397786768876). From the eleven-patch branch, [review only the two DPU changes](https://github.com/herbsmn/linux_ms_dev_kit/compare/8ecd30d99a0d67991947d392f88d397786768876...720714a0254d1f24691a81bc407c571e94917671). The [x13s-docs branch](https://github.com/herbsmn/linux_ms_dev_kit/tree/x13s-docs) holds this guide.
 
 ## What worked on the X13s
 
@@ -22,6 +26,7 @@ Choose one row when starting from the base. The combined branches already includ
 - The USB-only DTB kept the fingerprint reader visible across four consecutive suspend cycles. Keyboard HID wake was disabled through sysfs for the later cycles.
 - The nine-patch DTB booted with the expected wake settings, both Iris devices and the fingerprint reader. Repeated suspend with that DTB alone and overnight battery drain still need testing.
 - With both [DisplayPort fixes](#usb-c-displayport-at-boot), the HP monitor displayed the disk unlock prompt without reconnecting the cable.
+- In one unplug-during-suspend test with both DPU changes, the kernel recorded zero vblank, frame completion or encoder IRQ timeouts. The HP returned as primary on reconnect.
 
 ## USB-C DisplayPort at boot
 
@@ -43,7 +48,7 @@ The experimental bridge patch adapts [Yongxing Mou’s replay proposal](https://
 | Off | On | Replay ran after the mux returned to USB. DP-2 stayed disconnected. |
 | On | On | Replay ran and the stream started about 1.4 ms later. DP-2 connected with a 128-byte EDID. |
 
-The successful test used an experimental kernel image and a patched UCSI module loaded from a supplementary initramfs. The same two driver sources were checked against the combined branch. **Booting the integrated package, repeatability, both USB-C ports and unplugging during suspend still need verification.** The table records individual observations, not success rates.
+The first successful test used an experimental kernel image and a supplementary UCSI module. The integrated eleven-patch package (`7.3.8-jg-custom-qcom-x1e-irisgen2-dp`) subsequently booted at EL2 with the HP connected. It displayed the LUKS prompt automatically and restored the HP as primary after login. The table records individual observations. Repeatability across both USB-C ports remains open.
 
 ### Test monitor detection
 
@@ -69,7 +74,7 @@ An early connection followed by `X13S-HPD: replaying early connection` shows the
 
 A separate failure appeared after password entry when the external monitor was already detected. DRM rejected a direct plane move between CRTCs with `switching CRTC directly`. GNOME Shell logged `drmModeAtomicCommit: Invalid argument`.
 
-The test system ran Ubuntu 26.04 arm64 with GNOME Shell 50.1 and a local Mutter build (`50.1-0ubuntu2.6+x13s2`). It included [Mutter !5228](https://gitlab.gnome.org/GNOME/mutter/-/merge_requests/5228) to clear stale primary flags and a local change to reuse inherited KMS plane assignments at startup. The primary-flag fix alone left page-flip errors. The successful two-patch kernel boot recorded zero atomic commit errors with both Mutter changes, a laptop-primary GDM configuration and the monitor-switching autostart disabled.
+The test system ran Ubuntu 26.04 arm64 with GNOME Shell 50.1 and a local Mutter build (`50.1-0ubuntu2.6+x13s2`). It included [Mutter !5228](https://gitlab.gnome.org/GNOME/mutter/-/merge_requests/5228) to clear stale primary flags and a local change to reuse inherited KMS plane assignments at startup. The primary-flag fix alone left page-flip errors. A later boot with both DPU changes recorded zero atomic commit errors at login. The custom GDM seat configuration was absent, and the monitor-switching autostart was disabled. Both Mutter changes were still installed.
 
 The kernel branches contain neither Mutter change. If DRM already reports a connected monitor with EDID, use these commands to check the user session separately.
 
@@ -78,6 +83,51 @@ gdctl show | grep -A2 'Primary:'
 sudo journalctl -b --no-pager |
     grep -E 'switching CRTC directly|drmModeAtomicCommit|Failed to post KMS' | tail -10
 ```
+
+## DisplayPort disconnect during suspend
+
+The test system ran the eleven-patch kernel with a USB-C connection to an HP LA2405x. Each experimental test used a replacement `msm.ko` in a one-boot supplementary initramfs. The five changed source files matched the combined thirteen-patch branch. A complete thirteen-patch kernel package and the standalone DPU branch still need separate boot tests.
+
+### What the trace showed
+
+The driver registered the unplug before resume finished. A subsequent modeset tried to enable the missing display and returned `-ENOTCONN` (`-107`). The display pipeline remained active in DRM. About 99 ms later, the DPU submitted a frame to encoder 38 on CRTC 91. The internal display completed its frame normally. The external encoder timed out. Object IDs can change between boots.
+
+1. [Skip the failed output’s kickoff](https://github.com/herbsmn/linux_ms_dev_kit/commit/24833e85a). The driver records an external DP preparation failure with `-ENOTCONN`. It skips submission while the stream remains unpowered, the encoder is alone on the CRTC and no frame is pending. This avoids starting the frame watchdog for that submission.
+2. [Guard the first shutdown VSYNC wait](https://github.com/herbsmn/linux_ms_dev_kit/commit/720714a0254d1f24691a81bc407c571e94917671). After patch 1, a probe showed encoder 38 entering shutdown in `DPU_ENC_ENABLING` with zero pending kickoffs. For the affected single-physical-encoder DP path, patch 2 checks that hardware timing is already off before skipping the first wait. It preserves the disable write, follow-up status check and cleanup.
+
+### Observed results
+
+Each row represents one disconnect cycle. The baseline already included the two DisplayPort boot fixes.
+
+| MSM driver | Vblank timeouts | Frame done timeouts | Encoder IRQ timeouts | Skipped kickoffs | Skipped first VSYNC waits |
+|---|---:|---:|---:|---:|---:|
+| Eleven-patch baseline | 5 | 3 | 2 | 0 | 0 |
+| First DPU patch | 0 | 0 | 1 | 3 | 0 |
+| Both DPU patches | 0 | 0 | 0 | 3 | 1 |
+
+With the HP left connected, both displays resumed, the HP stayed primary and neither guard fired. When the cable was removed during suspend, the laptop panel resumed and the HP returned as primary after reconnection. The fingerprint reader remained visible over USB.
+
+**Remaining issues.** The enable attempt still returned `-107` and triggered a bad-link notification. External teardown finished about 3.5 seconds after suspend exit, while the internal stream started about 0.35 seconds after exit. The logs also recorded a PCIe L2 timeout, USB error `-71` and a Mutter cursor-update error. Repeat testing with the Samsung 4K monitor, both ports and extended suspend cycles remains open.
+
+### Repeat the comparison
+
+Save work and keep a fallback boot entry. Run a connected control cycle first. For the second cycle, disconnect the cable during s2idle. If necessary, wake with the power button. Use these commands for each cycle and capture results before reconnecting.
+
+```bash
+start=$(date --iso-8601=seconds)
+systemctl suspend
+```
+
+After the desktop returns, allow several seconds for teardown, then run in the same terminal.
+
+```bash
+sudo journalctl -k -b --since "$start" -o short-monotonic --no-pager |
+    grep -Ei 'PM: suspend|X13S-DPU|stream on|stream off|prepare failed|link failed|vblank timeout|frame done timeout|irq timeout|wait disable failed'
+grep -H . /sys/class/drm/card*-*/status
+gdctl show | grep -A2 'Primary:'
+```
+
+Reconnect the monitor and repeat the last two checks. A cycle without the `-107` failure may leave both guards idle. Check the diagnostic markers before attributing zero timeouts to the patches.
 
 ## Iris Gen2
 
@@ -99,6 +149,8 @@ The base already routes both data streams through the codec parent. The addition
 | Gen2 DTB | `sc8280xp-lenovo-thinkpad-x13s-el2-iris-gen2.dtb` |
 
 ### Build on arm64
+
+The example builds the eleven-patch baseline. To build all thirteen changes, substitute `x13s-combined-dpu` in the clone command, verify revision `720714a0254d1f24691a81bc407c571e94917671` and choose a distinct suffix such as `-x13s-gen2-dpu-test`. The DPU changes require a driver rebuild. A DTB-only update cannot apply them.
 
 These example commands use a fresh checkout, a working X13s configuration and LLVM. The test system used Clang and LLD 21.1.8. Install the usual kernel build dependencies, including LLVM, LLD, flex, bison, OpenSSL and ELF development headers. Debian packaging also requires the Debian build tools and fakeroot.
 
@@ -259,4 +311,4 @@ Repeat without rebooting if the controller survives. Record the wake action, ela
 
 Jens Glathe maintains the kernel base. Xilin Wu authored the five Iris control and buffer patches and the earlier four-pipe Gen2 work. Kurtis Hanna adapted the SC8280XP platform selection, added the X13s EL2 Gen2 target, and tested the two board-specific wakeup changes. Michael Burch’s [Dell XPS USB-MP change](https://github.com/michaelburch/linux-slim7x-x1e/commit/d850e7eb8084e0933d2fbd664217e0293e89d894) inspired the USB wakeup experiment.
 
-Joonhoe Kim authored the UCSI fix. Yongxing Mou proposed HPD replay. Kurtis Hanna tested the first-enable adaptation on the X13s. The GNOME primary-monitor fix is by liuyingjie.
+Joonhoe Kim authored the UCSI fix. Yongxing Mou proposed HPD replay. Kurtis Hanna tested the first-enable adaptation on the X13s and authored the two experimental DPU commits with AI assistance. The GNOME primary-monitor fix is by liuyingjie.
