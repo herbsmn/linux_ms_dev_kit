@@ -6,6 +6,8 @@ Experimental patches for the Lenovo ThinkPad X13s (Qualcomm SC8280XP), tested on
 
 **For DPU timeouts after unplugging a monitor during suspend**, see the [disconnect test](#displayport-disconnect-during-suspend). The two experimental patches are available separately in `x13s-dpu-fixes` or with the other eleven changes in `x13s-combined-dpu`. The combined build requires the matching [Iris Gen2 firmware and DTB](#compatibility-and-prerequisites).
 
+**[Automatic EL2 boot on the ThinkPad X13s](el2/README.md)** covers EFI Shell, slbounce, qebspil, standalone GRUB and recovery.
+
 ## Choose a branch
 
 | Branch | Scope | Pinned review and download |
