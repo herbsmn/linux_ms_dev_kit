@@ -1693,6 +1693,8 @@ void msm_dp_display_atomic_enable(struct msm_dp *msm_dp_display,
 	dp = container_of(msm_dp_display, struct msm_dp_display_private, msm_dp_display);
 
 	rc = msm_dp_display_prepare_link(dp);
+	WRITE_ONCE(msm_dp_display->no_sink_at_enable,
+		   !msm_dp_display->is_edp && rc == -ENOTCONN);
 	if (rc) {
 		DRM_ERROR("DP display prepare failed, rc=%d\n", rc);
 		msm_dp_display_report_link_failure(dp);
@@ -1770,6 +1772,7 @@ void msm_dp_display_atomic_post_disable(struct msm_dp *dp)
 	msm_dp_display_disable(msm_dp_display, msm_dp_display->panel);
 
 	msm_dp_display_unprepare(msm_dp_display);
+	WRITE_ONCE(dp->no_sink_at_enable, false);
 }
 
 void msm_dp_bridge_hpd_enable(struct drm_bridge *bridge)
